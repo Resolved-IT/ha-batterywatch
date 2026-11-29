@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pair with BatteryWatch",
+        "description": "Create a pairing code in the BatteryWatch app under **Settings → Connectors** and enter it here.\n\nHome Assistant then sends only battery values (charge, voltage, low-battery flag, reachability) plus the name, room, manufacturer and model of the devices. No other states are sent, and BatteryWatch cannot control anything.\n\nDevices with a battery found: **{devices}**",
+        "data": {
+          "code": "Pairing code"
+        },
+        "data_description": {
+          "code": "8 characters, e.g. K7QM-2XPA. Valid for 10 minutes, single use."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "server_url": "BatteryWatch server"
+            },
+            "data_description": {
+              "server_url": "For development and self-hosting only: a server on the local network. Leave unchanged to use the BatteryWatch cloud."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Pair again",
+        "description": "BatteryWatch no longer accepts data from this Home Assistant; the connector was probably revoked in the app. Create a new pairing code there.\n\nDevices with a battery found: **{devices}**",
+        "data": {
+          "code": "Pairing code"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "server_url": "BatteryWatch server"
+            },
+            "data_description": {
+              "server_url": "For development and self-hosting only: a server on the local network. Leave unchanged to use the BatteryWatch cloud."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "invalid_code": "The code is invalid, expired or already used. Create a new one in the app.",
+      "invalid_server": "Only the BatteryWatch cloud or a server on the local network is allowed (e.g. http://192.168.1.20:8088).",
+      "cannot_connect": "Cannot reach BatteryWatch. Check the internet connection and try again.",
+      "rate_limited": "Too many attempts. Wait a minute and try again."
+    },
+    "abort": {
+      "already_configured": "This connector is already set up.",
+      "reauth_successful": "Paired again. Battery values are being sent again."
+    }
+  }
+}

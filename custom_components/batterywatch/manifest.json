@@ -1,0 +1,17 @@
+{
+  "domain": "batterywatch",
+  "name": "BatteryWatch",
+  "codeowners": [
+    "@DevEddy"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "diagnostics"
+  ],
+  "documentation": "https://github.com/Resolved-IT/ha-batterywatch",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/Resolved-IT/ha-batterywatch/issues",
+  "requirements": [],
+  "version": "0.3.0"
+}

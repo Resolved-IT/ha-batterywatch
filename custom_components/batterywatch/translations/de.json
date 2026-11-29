@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit BatteryWatch koppeln",
+        "description": "Erzeuge in der BatteryWatch-App unter **Einstellungen → Connectoren** einen Kopplungscode und gib ihn hier ein.\n\nHome Assistant sendet danach nur Batteriewerte (Ladestand, Spannung, „schwach“-Meldung, Erreichbarkeit) sowie Name, Raum, Hersteller und Modell der Geräte. Andere Zustände werden nicht übertragen, und BatteryWatch kann nichts steuern.\n\nGefundene Geräte mit Batterie: **{devices}**",
+        "data": {
+          "code": "Kopplungscode"
+        },
+        "data_description": {
+          "code": "8 Zeichen, z. B. K7QM-2XPA. 10 Minuten gültig, nur einmal verwendbar."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert",
+            "data": {
+              "server_url": "BatteryWatch-Server"
+            },
+            "data_description": {
+              "server_url": "Nur für Entwicklung und Selbstbetrieb: ein Server im lokalen Netz. Ohne Änderung wird die BatteryWatch-Cloud verwendet."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neu koppeln",
+        "description": "BatteryWatch nimmt keine Daten mehr von diesem Home Assistant an, wahrscheinlich wurde der Connector in der App widerrufen. Erzeuge dort einen neuen Kopplungscode.\n\nGefundene Geräte mit Batterie: **{devices}**",
+        "data": {
+          "code": "Kopplungscode"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert",
+            "data": {
+              "server_url": "BatteryWatch-Server"
+            },
+            "data_description": {
+              "server_url": "Nur für Entwicklung und Selbstbetrieb: ein Server im lokalen Netz. Ohne Änderung wird die BatteryWatch-Cloud verwendet."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "invalid_code": "Der Code ist ungültig, abgelaufen oder wurde schon verwendet. Erzeuge in der App einen neuen.",
+      "invalid_server": "Erlaubt ist nur die BatteryWatch-Cloud oder ein Server im lokalen Netz (z. B. http://192.168.1.20:8088).",
+      "cannot_connect": "BatteryWatch ist nicht erreichbar. Prüfe die Internetverbindung und versuche es noch einmal.",
+      "rate_limited": "Zu viele Versuche. Warte eine Minute und versuche es dann noch einmal."
+    },
+    "abort": {
+      "already_configured": "Dieser Connector ist bereits eingerichtet.",
+      "reauth_successful": "Neu gekoppelt. Die Batteriewerte werden wieder gesendet."
+    }
+  }
+}

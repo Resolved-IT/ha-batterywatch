@@ -1,0 +1,39 @@
+name: Validate
+
+# Runs in the public repository Resolved-IT/ha-batterywatch (published from the monorepo folder
+# connectors/home-assistant with git subtree). In the monorepo itself the root CI runs these tests.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          # Brand icons ship in custom_components/batterywatch/brand (not in home-assistant/brands)
+          ignore: brands
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install pytest-homeassistant-custom-component jsonschema ruff
+      - run: ruff check . && ruff format --check .
+      - run: python -m pytest -q

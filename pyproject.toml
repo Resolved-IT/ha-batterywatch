@@ -1,0 +1,20 @@
+[project]
+name = "ha-batterywatch"
+version = "0.3.0"
+description = "BatteryWatch connector for Home Assistant: battery values of all devices, read-only"
+requires-python = ">=3.13"
+license = "MIT"
+
+[dependency-groups]
+test = ["pytest-homeassistant-custom-component", "jsonschema"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["live: end-to-end test against a running BatteryWatch server (needs BW_LIVE_URL)"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py313"
