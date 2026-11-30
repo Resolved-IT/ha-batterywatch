@@ -10,7 +10,7 @@ from homeassistant.helpers import device_registry as dr
 
 from custom_components.batterywatch import collector
 
-from .conftest import SALT
+from .conftest import MATCH_SECRET, SALT, SMOKE_ADDRESS
 
 
 async def test_discovers_only_battery_devices(hass: HomeAssistant, home: dict[str, Any], schema) -> None:
@@ -77,3 +77,41 @@ async def test_invalid_values_are_not_reported(hass: HomeAssistant, home: dict[s
     hass.states.async_set(home["ids"]["window_battery"], "unknown", {"device_class": "battery", "unit_of_measurement": "%"})
     reading = collector.read(hass, devices["Fensterkontakt Küche"])
     assert reading.percentage is None and reading.available and not reading.has_value
+
+
+def test_homematic_address_normalization() -> None:
+    assert collector.homematic_address("000a1b2c3d4e5f:0") == "000A1B2C3D4E5F"
+    assert collector.homematic_address("LEQ1234567") == "LEQ1234567"
+    # SGTIN of a Homematic IP device (access point) → the 14-digit address the CCU uses
+    assert collector.homematic_address("3014-F711-A000-0A1B-2C3D-4E5F") == "000A1B2C3D4E5F"
+    # virtual CCU devices are unique only per CCU; other identifiers are no Homematic address
+    for value in ("INT0000001", "CUX2801001", "BidCoS-RF", "HmIP-RCV-1", "1234", "", None):
+        assert collector.homematic_address(value) is None
+
+
+async def test_match_key_only_for_devices_with_a_known_serial(hass: HomeAssistant, home: dict[str, Any]) -> None:
+    devices = dr.async_get(hass)
+    assert collector.device_serial(home["smoke"]) == ("homematic", SMOKE_ADDRESS)
+    assert collector.device_serial(home["window"]) is None
+    assert collector.match_key(None, home["smoke"]) is None  # older server: no secret, no key
+
+    # Reference vector shared with the server (DeviceMatching.Key) and the CCU connector (collect.MatchKey)
+    assert collector.match_key("test-secret", home["smoke"]) == "5b214bbfe2360f595090511dd0e769cf065fbd6bab61058558b0138e6ac467d7"
+    key = collector.match_key(MATCH_SECRET, home["smoke"])
+    assert key is not None and len(key) == 64 and SMOKE_ADDRESS.lower() not in key
+    assert key != collector.match_key("other-household", home["smoke"])
+
+    # serial number of a non-Homematic device is not used: its format is not the same across systems
+    other = devices.async_get_or_create(
+        config_entry_id=home["source"].entry_id, identifiers={("test", "aqara")}, manufacturer="Aqara", serial_number="000A1B2C3D4E5F"
+    )
+    assert collector.match_key(MATCH_SECRET, other) is None
+    # Homematic IP access point integration: the SGTIN gives the same key as the CCU address
+    cloud = devices.async_get_or_create(
+        config_entry_id=home["source"].entry_id, identifiers={("homematicip_cloud", f"3014F711A0{SMOKE_ADDRESS}")}
+    )
+    assert collector.match_key(MATCH_SECRET, cloud) == key
+
+    found = collector.discover(hass, SALT, MATCH_SECRET)
+    assert found[collector.external_id(SALT, home["smoke"].id)].inventory()["match_key"] == key
+    assert "match_key" not in found[collector.external_id(SALT, home["window"].id)].inventory()

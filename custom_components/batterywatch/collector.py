@@ -11,11 +11,17 @@ Relevant entities per device (CONNECTORS.md "HA implementation"):
 - sensor, device_class voltage (V or mV)          → voltage, only on devices that already have one of the above;
   a voltage sensor alone may measure anything (mains, solar), so it does not make a device battery-powered.
 Voltage is sent in volts and never converted to a percentage.
+
+Serial match key (D20, connector 0.4): for Homematic(IP) devices the device address (= serial) is turned into
+HMAC-SHA256(household match secret, "homematic:<ADDRESS>") so the server can merge the device with the same device
+seen by another connector (e.g. the CCU connector). The address itself never leaves Home Assistant.
 """
 
 from __future__ import annotations
 
 import hashlib
+import hmac
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -50,6 +56,8 @@ class BatteryDevice:
     hw_version: str | None = None
     floor: str | None = None
     floor_level: int | None = None
+    # HMAC of the normalized serial (D20); None when the device has no known serial
+    match_key: str | None = None
     # role → entity ids (several entities may report the same role; the freshest valid one wins)
     entities: dict[str, list[str]] = field(default_factory=dict)
 
@@ -66,6 +74,7 @@ class BatteryDevice:
             "floor": _clip(self.floor, 100),
             "floor_level": self.floor_level if self.floor_level is not None and -50 <= self.floor_level <= 200 else None,
             "slots": [{"slot_key": SLOT_MAIN}],
+            **({"match_key": self.match_key} if self.match_key else {}),
         }
 
     @property
@@ -76,6 +85,54 @@ class BatteryDevice:
 def external_id(salt: str, device_id: str) -> str:
     """Stable pseudonym of a device registry id: the server never sees Home Assistant's own ids."""
     return "ha_" + hashlib.sha256(f"{salt}:{device_id}".encode()).hexdigest()[:32]
+
+
+# Homematic device addresses: HmIP 14 hex digits, BidCos-RF/wired 3 letters + 7 digits. Virtual devices of a CCU
+# (INT… groups and programs, CUX… CUxD, BidCoS-RF, HmIP-RCV-1) are unique only per CCU and never merged.
+_HM_ADDRESS = re.compile(r"^(?:[0-9A-F]{14}|[A-Z]{3}[0-9]{7})$")
+_HM_VIRTUAL_PREFIXES = ("INT", "CUX")
+# SGTIN of a Homematic IP device (homematicip_cloud): eQ-3 prefix + the 14-digit address the CCU uses
+_HMIP_SGTIN = re.compile(r"^3014F711A0([0-9A-F]{14})$")
+
+
+def homematic_address(value: str | None) -> str | None:
+    """Normalized Homematic address ("000A1B2C3D4E5F", "LEQ1234567") or None; strips a channel (":0") and separators."""
+    if not value:
+        return None
+    address = re.sub(r"[\s-]", "", value.split(":", 1)[0]).upper()
+    if sgtin := _HMIP_SGTIN.match(address):
+        address = sgtin.group(1)
+    if not _HM_ADDRESS.match(address) or address.startswith(_HM_VIRTUAL_PREFIXES):
+        return None
+    return address
+
+
+def device_serial(device: dr.DeviceEntry) -> tuple[str, str] | None:
+    """(scheme, serial) of a device whose serial is the same in every system that sees it; only Homematic(IP) so far."""
+    for domain, value in device.identifiers:
+        if domain == "homematicip_local":
+            # "<address>@<interface id>" (Homematic(IP) Local, talks to the CCU)
+            address = homematic_address(str(value).split("@", 1)[0])
+        elif domain == "homematicip_cloud":
+            # SGTIN of the device (Homematic IP access point)
+            address = homematic_address(str(value))
+        else:
+            continue
+        if address:
+            return ("homematic", address)
+    manufacturer = (device.manufacturer or "").lower()
+    is_homematic = "eq-3" in manufacturer or "homematic" in manufacturer
+    if is_homematic and (address := homematic_address(device.serial_number)):
+        return ("homematic", address)
+    return None
+
+
+def match_key(secret: str | None, device: dr.DeviceEntry) -> str | None:
+    """HMAC-SHA256 hex of "<scheme>:<serial>" with the household secret from the server config; None without either."""
+    serial = device_serial(device) if secret else None
+    if serial is None or secret is None:
+        return None
+    return hmac.new(secret.encode(), f"{serial[0]}:{serial[1]}".encode(), hashlib.sha256).hexdigest()
 
 
 def entity_role(entry: er.RegistryEntry) -> str | None:
@@ -95,7 +152,7 @@ def entity_role(entry: er.RegistryEntry) -> str | None:
     return None
 
 
-def discover(hass: HomeAssistant, salt: str) -> dict[str, BatteryDevice]:
+def discover(hass: HomeAssistant, salt: str, match_secret: str | None = None) -> dict[str, BatteryDevice]:
     """All enabled devices with at least one battery entity, keyed by external id."""
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
@@ -128,6 +185,7 @@ def discover(hass: HomeAssistant, salt: str) -> dict[str, BatteryDevice]:
                 hw_version=device.hw_version,
                 floor=floor.name if floor else None,
                 floor_level=floor.level if floor else None,
+                match_key=match_key(match_secret, device),
             )
         found[ext].entities.setdefault(role, []).append(entry.entity_id)
 

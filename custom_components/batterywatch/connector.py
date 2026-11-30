@@ -65,6 +65,8 @@ class BatteryWatchConnector:
         self.heartbeat_interval = DEFAULT_HEARTBEAT
         self.max_events = DEFAULT_MAX_EVENTS
         self.max_devices = DEFAULT_MAX_DEVICES
+        # Household key for serial match keys (server config, BatteryWatch 2026-11-30+); None with older servers
+        self.match_secret: str | None = None
         self.last_success: datetime | None = None
         self.last_error: str | None = None
         self.stopped = False
@@ -119,7 +121,7 @@ class BatteryWatchConnector:
         """Rediscover devices, send a complete inventory snapshot and the current value of every device."""
         if self.stopped:
             return
-        self.devices = collector.discover(self.hass, self._salt)
+        self.devices = collector.discover(self.hass, self._salt, self.match_secret)
         self._by_entity = {entity_id: ext for ext, d in self.devices.items() for entity_id in d.entity_ids}
         self._track_states()
 
@@ -262,6 +264,12 @@ class BatteryWatchConnector:
             self.max_events = config["max_events_per_batch"]
         if isinstance(config.get("max_devices_per_chunk"), int) and config["max_devices_per_chunk"] > 0:
             self.max_devices = config["max_devices_per_chunk"]
+        secret = config.get("match_secret")
+        if isinstance(secret, str) and 16 <= len(secret) <= 64 and secret != self.match_secret:
+            self.match_secret = secret
+            if self.devices:
+                # Already synced without (or with other) keys: send a new inventory soon
+                self._registry_debouncer.async_schedule_call()
 
     # ---- errors ----------------------------------------------------------------------------------------------
 
@@ -316,6 +324,8 @@ class BatteryWatchConnector:
     def diagnostics(self) -> dict[str, Any]:
         return {
             "devices": len(self.devices),
+            # How many devices can be merged with another connector's view by serial (no keys, no serials here)
+            "devices_with_match_key": sum(1 for d in self.devices.values() if d.match_key),
             "entities": len(self._by_entity),
             "queue_length": len(self.queue),
             "dropped_events": self.dropped_events,

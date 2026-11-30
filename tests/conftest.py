@@ -19,6 +19,8 @@ from custom_components.batterywatch.const import CONF_CONNECTOR_ID, CONF_SALT, C
 
 URL = "http://192.168.178.50:8088"
 SALT = "test-salt"
+MATCH_SECRET = "household-match-secret-for-tests"
+SMOKE_ADDRESS = "000A1B2C3D4E5F"
 
 # Shared protocol schemas of the BatteryWatch repository (contract tests)
 # Protocol schemas: the monorepo's originals when available, else the copy shipped with the standalone HACS repo
@@ -87,13 +89,22 @@ async def home(hass: HomeAssistant) -> dict[str, Any]:
     ground = fr.async_get(hass).async_create("Erdgeschoss", level=0)
     kitchen = ar.async_get(hass).async_create("Küche", floor_id=ground.floor_id)
 
-    def device(key: str, name: str, **kwargs: Any) -> dr.DeviceEntry:
-        return devices.async_get_or_create(config_entry_id=source.entry_id, identifiers={("test", key)}, name=name, **kwargs)
+    def device(key: str, name: str, identifiers: set[tuple[str, str]] | None = None, **kwargs: Any) -> dr.DeviceEntry:
+        ids = {("test", key)} | (identifiers or set())
+        return devices.async_get_or_create(config_entry_id=source.entry_id, identifiers=ids, name=name, **kwargs)
 
     window = device("window", "Fensterkontakt Küche", manufacturer="Aqara", model="MCCGQ11LM", suggested_area="Küche")
     devices.async_update_device(window.id, area_id=kitchen.id)
+    # Homematic IP device as Homematic(IP) Local registers it: address@interface, address as serial number
     smoke = device(
-        "smoke", "Rauchmelder Flur", manufacturer="eQ-3", model="HmIP-SWSD", model_id="Homematic IP Rauchmelder", hw_version="1.4"
+        "smoke",
+        "Rauchmelder Flur",
+        identifiers={("homematicip_local", f"{SMOKE_ADDRESS}@ccu-HmIP-RF")},
+        manufacturer="eQ-3",
+        model="HmIP-SWSD",
+        model_id="Homematic IP Rauchmelder",
+        hw_version="1.4",
+        serial_number=SMOKE_ADDRESS,
     )
     plug = device("plug", "Steckdose Büro")
     remote = device("remote", "Fernbedienung")

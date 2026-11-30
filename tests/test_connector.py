@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from datetime import timedelta
 from typing import Any
 
@@ -14,10 +16,17 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.batterywatch.const import DOMAIN
 
-from .conftest import URL
+from .conftest import MATCH_SECRET, SMOKE_ADDRESS, URL
 
 API = f"{URL}/connector/v1"
-CONFIG = {"schema_version": 1, "heartbeat_seconds": 900, "batch_seconds": 300, "max_events_per_batch": 100, "max_devices_per_chunk": 500}
+CONFIG = {
+    "schema_version": 1,
+    "heartbeat_seconds": 900,
+    "batch_seconds": 300,
+    "max_events_per_batch": 100,
+    "max_devices_per_chunk": 500,
+    "match_secret": MATCH_SECRET,
+}
 
 
 def mock_server(aioclient_mock: AiohttpClientMocker, telemetry_status: int = 200) -> None:
@@ -58,6 +67,13 @@ async def test_first_sync_sends_inventory_and_values(
 
     # only battery values leave the house: the temperature sensor of the window contact is not sent
     assert "21.5" not in str(telemetry) and "temperature" not in str(inventory)
+
+    # Homematic device: serial match key (D20) from the household secret; the address itself is never sent
+    keys = {d["name"]: d.get("match_key") for d in inventory["devices"]}
+    expected = hmac.new(MATCH_SECRET.encode(), f"homematic:{SMOKE_ADDRESS}".encode(), hashlib.sha256).hexdigest()
+    assert keys == {"Rauchmelder Flur": expected, "Fensterkontakt Küche": None, "Fernbedienung": None}
+    assert SMOKE_ADDRESS not in str(inventory) and SMOKE_ADDRESS not in str(telemetry)
+    assert config_entry.runtime_data.diagnostics()["devices_with_match_key"] == 1
 
     # the token goes in the header, never in the body
     headers = next(h for m, u, d, h in aioclient_mock.mock_calls if str(u).endswith("/telemetry"))

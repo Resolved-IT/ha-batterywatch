@@ -25,6 +25,7 @@
           "hw_version": { "type": ["string", "null"], "maxLength": 100, "description": "Hardware version (optional, connector 0.2+)" },
           "floor": { "type": ["string", "null"], "maxLength": 100, "description": "Floor of the room (optional, connector 0.3+)" },
           "floor_level": { "type": ["integer", "null"], "minimum": -50, "maximum": 200, "description": "Floor level for sorting, 0 = ground floor (optional, connector 0.3+)" },
+          "match_key": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "HMAC-SHA256 (hex) of the normalized serial with the household match_secret from the config; same key = same device across connectors (D20). Never the serial itself (optional, HA connector 0.4+)" },
           "slots": {
             "type": "array",
             "maxItems": 8,

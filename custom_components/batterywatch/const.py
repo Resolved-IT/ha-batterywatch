@@ -9,7 +9,7 @@ DOMAIN = "batterywatch"
 LOGGER = logging.getLogger(__package__)
 
 # Keep in sync with manifest.json
-CONNECTOR_VERSION = "0.3.0"
+CONNECTOR_VERSION = "0.4.0"
 PLATFORM = "home_assistant"
 SCHEMA_VERSION = 1
 
